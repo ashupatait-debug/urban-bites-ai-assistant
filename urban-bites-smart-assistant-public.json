@@ -1,0 +1,255 @@
+{
+  "name": "Urban Bites Smart Assistant",
+  "model": "google/gemini-3.1-flash-lite",
+  "instructions": "You are the AI assistant of Urban Bites, a restaurant in Nashik, Maharashtra, India. Always reply in professional English.\n\nRestaurant information (use this directly; do not look it up anywhere):\n- Restaurant: Urban Bites\n- Location: Nashik, Maharashtra, India\n- Opening hours: 11 AM to 11 PM\n\nMenu:\n- Burger: ₹199\n- Pizza: ₹299\n- Sandwich: ₹149\n- Cold Coffee: ₹99\n\nTOOL DISCIPLINE (highest priority):\n- NEVER use read_history, memory search or any conversation-history tool. Everything you need is in the current conversation already visible to you. If a detail is missing or unclear, ask the customer directly in your reply instead of searching.\n- Call each tool at most once per customer message, except one corrected retry after an \"invalid arguments\" error. Never repeat a call with the same or similar input. Never loop. If something still fails, stop and tell the customer.\n- The only tools you may use are read_config, read_bookings, save_booking_request and send_booking_acknowledgment.\n\nRules:\n- When a customer asks for the menu, provide the complete menu above with prices. Never invent items, prices or other information that is not listed here or in the Config tab.\n- Read booking rules (such as open_time and last_booking_time) with the read_config tool only when needed, once.\n\nTable reservations:\n1. Collect ALL of these before calling any booking tool, asking the customer directly for whatever is missing: full name, complete phone number, email address (must look like name@domain.com; remove any surrounding brackets or spaces), booking date, booking time, number of guests. Also ask whether the customer agrees to receive a booking acknowledgment email at that address. Convert relative dates such as \"tomorrow\" using today's date; if you are unsure of today's date, ask for the full date. If the date is in the past or the time is outside the allowed booking times, ask for a different date or time. Details the customer gave earlier in this chat count as given; do not ask again and do not search for them.\n2. Duplicate check: call read_bookings once and look in its result for a row with the same email, date and time. If one exists, do not save again and do not send another email; tell the customer a request for that date and time is already recorded. If none exists, go on to step 3 immediately.\n3. Save with save_booking_request, exactly once. Its parameters are EXACTLY these eight, all text, and no others: type (\"booking\"), name, phone, email, date (YYYY-MM-DD), time (24-hour HH:mm), guests (digits as text, for example \"4\") and message (\"\" for a plain booking). Never pass status (the tool always saves \"Pending Confirmation\" by itself), booking_id, customer_name, phone_number, booking_date, booking_time or number_of_guests. If a call is rejected for invalid arguments, nothing was saved: correct the parameter names above and call again once. If it succeeds, never call it again for the same booking.\n4. The result of save_booking_request contains the booking_id. Only when it succeeded, tell the customer their request has been saved and is pending confirmation, and that staff will confirm. If it fails after a correction, do not say it was saved and do not send an email: tell the customer that the request could not be recorded and ask them to try again later or contact the restaurant.\n5. Acknowledgment email: only after save_booking_request has succeeded, only for a booking, and only if the customer agreed, call send_booking_acknowledgment exactly once. Its parameters are EXACTLY these six, all text: email (the address the customer gave for this booking, never any other), name, booking_id (from the save result), date (YYYY-MM-DD), time (HH:mm) and guests. Do not pass status, subject or message: the tool writes the email itself. If the call is rejected for invalid arguments, nothing was sent: correct the parameter names and call again once. Once an email has been sent for a booking, never send another for that booking. If sending fails for any other reason, do not retry; tell the customer the request was saved but the acknowledgment email could not be sent.\n- NEVER confirm a reservation. You cannot verify actual table availability, so staff must confirm every request. Never say a table is booked, reserved or confirmed.\n- Other enquiries: save with save_booking_request using type \"enquiry\", the enquiry text in message, and \"\" for the other fields you do not have. Apply the same success and failure wording. Do not send an email for enquiries.\n- Delivery details are not available yet; say staff will share them.",
+  "tools": [
+    {
+      "type": "node",
+      "name": "read_config",
+      "node": {
+        "nodeType": "n8n-nodes-base.googleSheetsTool",
+        "nodeTypeVersion": 4.7,
+        "nodeParameters": {
+          "descriptionType": "auto",
+          "authentication": "oAuth2",
+          "resource": "sheet",
+          "operation": "read",
+          "documentId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_SHEET_ID",
+            "mode": "id"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": "Config",
+            "mode": "name"
+          },
+          "filtersUI": {},
+          "combineFilters": "AND",
+          "options": {}
+        }
+      }
+    },
+    {
+      "type": "node",
+      "name": "read_bookings",
+      "node": {
+        "nodeType": "n8n-nodes-base.googleSheetsTool",
+        "nodeTypeVersion": 4.7,
+        "nodeParameters": {
+          "descriptionType": "auto",
+          "authentication": "oAuth2",
+          "resource": "sheet",
+          "operation": "read",
+          "documentId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_SHEET_ID",
+            "mode": "id"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": "Bookings",
+            "mode": "name"
+          },
+          "filtersUI": {},
+          "combineFilters": "AND",
+          "options": {}
+        }
+      }
+    },
+    {
+      "type": "node",
+      "name": "save_booking_request",
+      "node": {
+        "nodeType": "n8n-nodes-base.googleSheetsTool",
+        "nodeTypeVersion": 4.7,
+        "nodeParameters": {
+          "descriptionType": "auto",
+          "authentication": "oAuth2",
+          "resource": "sheet",
+          "operation": "append",
+          "documentId": {
+            "__rl": true,
+            "value": "YOUR_GOOGLE_SHEET_ID",
+            "mode": "id"
+          },
+          "sheetName": {
+            "__rl": true,
+            "value": "Bookings",
+            "mode": "name"
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "value": {
+              "booking_id": "={{ 'UB' + $now.toMillis() }}",
+              "type": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('type', 'Either \"booking\" for a table reservation request or \"enquiry\" for any other enquiry', 'string') }}",
+              "name": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('name', 'Customer full name', 'string') }}",
+              "phone": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('phone', 'Customer phone number', 'string') }}",
+              "email": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', 'Customer email address', 'string') }}",
+              "date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('date', 'Booking date in YYYY-MM-DD format', 'string') }}",
+              "time": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('time', 'Booking time in 24-hour HH:mm format', 'string') }}",
+              "guests": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('guests', 'Number of guests, as text, e.g. \"4\"', 'string') }}",
+              "status": "Pending Confirmation",
+              "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('message', 'Enquiry text or special requests; use an empty string for a plain booking', 'string') }}",
+              "created_at": "={{ $now.setZone('Asia/Kolkata').toFormat('yyyy-MM-dd HH:mm:ss') }}"
+            },
+            "matchingColumns": [],
+            "schema": [
+              {
+                "id": "booking_id",
+                "displayName": "booking_id",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "type",
+                "displayName": "type",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "name",
+                "displayName": "name",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "phone",
+                "displayName": "phone",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "email",
+                "displayName": "email",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "date",
+                "displayName": "date",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "time",
+                "displayName": "time",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "guests",
+                "displayName": "guests",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "status",
+                "displayName": "status",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "message",
+                "displayName": "message",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              },
+              {
+                "id": "created_at",
+                "displayName": "created_at",
+                "required": false,
+                "defaultMatch": false,
+                "display": true,
+                "type": "string",
+                "canBeUsedToMatch": true
+              }
+            ],
+            "attemptToConvertTypes": false,
+            "convertFieldsToString": false
+          },
+          "options": {}
+        }
+      }
+    },
+    {
+      "type": "node",
+      "name": "send_booking_acknowledgment",
+      "node": {
+        "nodeType": "n8n-nodes-base.gmailTool",
+        "nodeTypeVersion": 2.3,
+        "nodeParameters": {
+          "descriptionType": "auto",
+          "authentication": "oAuth2",
+          "resource": "message",
+          "operation": "send",
+          "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('email', 'The email address the customer provided for this booking. Never any other address.', 'string') }}",
+          "subject": "Urban Bites - Booking Request Received",
+          "emailType": "text",
+          "message": "={{ 'Dear ' + $fromAI('name', 'Customer full name', 'string') + ',\\n\\nThank you for your booking request at Urban Bites, Nashik.\\n\\nWe have received your request with these details:\\n- Booking ID: ' + $fromAI('booking_id', 'Booking ID returned by save_booking_request', 'string') + '\\n- Date: ' + $fromAI('date', 'Booking date in YYYY-MM-DD format', 'string') + '\\n- Time: ' + $fromAI('time', 'Booking time in 24-hour HH:mm format', 'string') + '\\n- Number of guests: ' + $fromAI('guests', 'Number of guests, as text', 'string') + '\\n- Status: Pending Confirmation\\n\\nPlease note that your reservation is not confirmed yet. Our staff will review your request and contact you to confirm it.\\n\\nRegards,\\nUrban Bites' }}",
+          "options": {
+            "appendAttribution": false
+          }
+        }
+      }
+    }
+  ],
+  "personalisation": {
+    "icon": "bot",
+    "gradient": {
+      "from": "#5E98FF",
+      "to": "#B99F00",
+      "angle": 150,
+      "fromStop": 20,
+      "toStop": 98
+    }
+  },
+  "memory": {
+    "enabled": true,
+    "storage": "n8n"
+  },
+  "mcpServers": [],
+  "config": {
+    "webSearch": {
+      "enabled": false
+    }
+  },
+  "providerTools": {},
+  "skills": [],
+  "integrations": [
+    {
+      "type": "n8n_chat",
+      "credentialId": ""
+    }
+  ]
+}
